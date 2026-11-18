@@ -1,0 +1,42 @@
+From 94af31897d53dfa71af1814ade7b4b209457c771 Mon Sep 17 00:00:00 2001
+From: vlw <vlwwwwww@gmail.com>
+Date: Wed, 18 Nov 2026 02:36:24 +0300
+Subject: [PATCH 1/2] gui: gesture: Compare the screen center in screen pixels
+
+GUIGesture::NotifyTouch() checks touch coordinates, which are in screen
+pixels, against the "center_y" theme variable, which is in theme units.
+On a screen smaller than the theme (e.g. 540x960 with the 1080x1920
+portrait_hdpi theme) "y > center" can never be true, so every bottom
+edge swipe-up gesture is ignored, including the lock screen unlock
+swipe.
+
+Scale center_y to screen pixels like every other theme dimension.
+---
+ gui/gesture.cpp | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/gui/gesture.cpp b/gui/gesture.cpp
+index b2a2f3905..595727f38 100755
+--- a/gui/gesture.cpp
++++ b/gui/gesture.cpp
+@@ -38,6 +38,7 @@
+ 
+ extern "C" {
+ #include "../twcommon.h"
++#include "gui.h"
+ }
+ 
+ #include "rapidxml.hpp"
+@@ -118,7 +119,8 @@ int GUIGesture::NotifyTouch(TOUCH_STATE state, int x, int y)
+ {
+ 	if (!isConditionTrue())	 return -1;
+ 
+-	int center = DataManager::GetIntValue("center_y");
++	// center_y is in theme units, touch coordinates are in screen pixels
++	int center = scale_theme_y(DataManager::GetIntValue("center_y"));
+ 
+ 	if (state == TOUCH_START)
+ 		vibrateLock = false; //Execute gesture action only one time
+-- 
+2.43.0
+

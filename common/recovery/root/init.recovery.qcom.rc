@@ -1,0 +1,16 @@
+# The 3.10 kernel's FunctionFS has no AIO. adbd is started from init.rc's own
+# "on fs", so this must already be set by then or adb stays "offline".
+on init
+    setprop sys.usb.ffs.aio_compat 1
+    setprop persist.adb.nonblocking_ffs 0
+    setprop ro.adb.nonblocking_ffs 0
+
+on fs
+    wait /dev/block/platform/soc.0/${ro.boot.bootdevice}
+    symlink /dev/block/platform/soc.0/${ro.boot.bootdevice} /dev/block/bootdevice
+
+# OrangeFox's flashlight toggles <dir>/brightness; Samsung's torch node is
+# named rear_flash ("1" on, "0" off)
+on boot
+    mkdir /dev/a3_torch 0755 root root
+    symlink /sys/class/camera/flash/rear_flash /dev/a3_torch/brightness

@@ -1,0 +1,49 @@
+From 964672b64f48edc4f9dbef5ba0db43502c7a8e91 Mon Sep 17 00:00:00 2001
+From: vlw <vlwwwwww@gmail.com>
+Date: Wed, 18 Nov 2026 02:36:24 +0300
+Subject: [PATCH 2/2] mtp: ffs: Don't open the legacy MTP device twice
+
+Without FunctionFS, twmtp_MtpServer opens /dev/mtp_usb and hands the fd
+to MtpDevHandle, whose start() then opens the device again. The legacy
+f_mtp driver allows a single opener, so the second open fails with EBUSY
+and MTP never starts ("Failed to start usb driver!"). The first open was
+also write-only, while MtpDevHandle reads requests from that same fd.
+
+Open the device read-write once and let start() keep an fd it already
+owns.
+---
+ mtp/ffs/MtpDevHandle.cpp  | 3 +++
+ mtp/ffs/mtp_MtpServer.cpp | 3 ++-
+ 2 files changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/mtp/ffs/MtpDevHandle.cpp b/mtp/ffs/MtpDevHandle.cpp
+index e22ba55b2..c1a502c76 100644
+--- a/mtp/ffs/MtpDevHandle.cpp
++++ b/mtp/ffs/MtpDevHandle.cpp
+@@ -60,6 +60,9 @@ int MtpDevHandle::sendEvent(mtp_event me) {
+ }
+ 
+ int MtpDevHandle::start(bool /* ptp */) {
++	// The constructor already owns an open /dev/mtp_usb: f_mtp allows a single
++	// opener, so opening it again here fails with EBUSY
++	if (mFd != -1) return 0;
+ 	mFd.reset(TEMP_FAILURE_RETRY(open(mtp_dev_path, O_RDWR)));
+ 	if (mFd == -1) return -1;
+ 	return 0;
+diff --git a/mtp/ffs/mtp_MtpServer.cpp b/mtp/ffs/mtp_MtpServer.cpp
+index ce890d15d..5893102d5 100755
+--- a/mtp/ffs/mtp_MtpServer.cpp
++++ b/mtp/ffs/mtp_MtpServer.cpp
+@@ -74,7 +74,8 @@ void twmtp_MtpServer::start()
+ 		MTPD("Opening FFS EPO\n");
+ 		controlFd = open(FFS_MTP_EP0, O_RDWR);
+ 	} else {
+-		controlFd = open(mtp_device, O_WRONLY);
++		// MtpDevHandle reads requests from this same fd
++		controlFd = open(mtp_device, O_RDWR);
+ 	}
+ 	if (controlFd < 0) {
+ 		MTPE("could not open MTP driver, errno: %d\n", errno);
+-- 
+2.43.0
+
