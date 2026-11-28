@@ -166,6 +166,9 @@ partition is simply left alone.
 | :-- | :-- | :-- |
 | `bootable/recovery` | `gui: gesture: Compare the screen center in screen pixels` | Swipe-up gestures compared pixel coordinates with a theme-unit value and could never fire on a screen smaller than the 1080×1920 theme — the lock screen could not be unlocked. |
 | `bootable/recovery` | `mtp: ffs: Don't open the legacy MTP device twice` | `/dev/mtp_usb` was opened twice; the 3.10 `f_mtp` driver allows one opener, so MTP never started. |
+| `bootable/recovery` | `usb: Set distinct PIDs and sys.usb.state for legacy android_usb` | `init.recovery.usb.rc` reused `18D1:D001` for `mtp,adb` (breaking MTP on Windows) and never set `sys.usb.state`, so exiting or cancelling ADB sideload hung forever waiting on `sys.usb.state`. |
+| `bootable/recovery` | `gui: Wake the screen on physical HOME (KEY_HOMEPAGE) press` | The physical Home button reports `KEY_HOMEPAGE` (172) and did not wake a blanked display. |
+| `bootable/recovery` | `partitionmanager: Reap the MTP child before clearing mtppid` | `Disable_MTP()` cleared `mtppid` before `waitpid()`, leaving a zombie recovery process behind. |
 | `packages/modules/adb` | `adb: Bring back support for legacy FunctionFS` | From LineageOS. The 3.10 kernel's FunctionFS has no AIO; without this adbd stays `offline`. |
 
 ### Device tree

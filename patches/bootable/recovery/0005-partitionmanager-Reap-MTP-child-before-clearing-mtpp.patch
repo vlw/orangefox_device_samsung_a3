@@ -1,0 +1,28 @@
+From: vlw <vlwwwwww@gmail.com>
+Date: Sat, 28 Nov 2026 20:29:00 +0300
+Subject: [PATCH 5/5] partitionmanager: Reap the MTP child before clearing mtppid
+
+Disable_MTP() zeroed mtppid before calling waitpid(mtppid, ...), turning
+it into waitpid(0, ...) and leaving a zombie recovery process behind
+whenever MTP was disabled (e.g. when entering ADB sideload).
+---
+ partitionmanager.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/partitionmanager.cpp b/partitionmanager.cpp
+index b52a7d491..62df4a836 100755
+--- a/partitionmanager.cpp
++++ b/partitionmanager.cpp
+@@ -3181,9 +3181,9 @@ bool TWPartitionManager::Disable_MTP(void) {
+ 		LOGINFO("Disabling MTP\n");
+ 		int status;
+ 		kill(mtppid, SIGKILL);
+-		mtppid = 0;
+ 		// We don't care about the exit value, but this prevents a zombie process
+ 		waitpid(mtppid, &status, 0);
++		mtppid = 0;
+ 		close(mtp_write_fd);
+ 		mtp_write_fd = -1;
+ 	}
+-- 
+2.43.0
