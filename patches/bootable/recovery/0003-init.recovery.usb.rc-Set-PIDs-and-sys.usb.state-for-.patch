@@ -1,0 +1,63 @@
+From: vlw <vlwwwwww@gmail.com>
+Date: Sat, 28 Nov 2026 20:29:00 +0300
+Subject: [PATCH 3/5] usb: Set distinct PIDs and sys.usb.state for legacy android_usb
+
+On legacy android_usb (sys.usb.configfs=0), init.recovery.usb.rc left
+idProduct at 18D1:D001 for every USB mode and never updated sys.usb.state:
+
+- Windows first sees 18D1:D001 in adb-only mode (no MTP), caches the
+  missing MS OS descriptor for 18D1:D001 in usbflags, and then refuses
+  to enumerate MTP when the device switches to mtp,adb under the same PID.
+- twrp_sideload() waits indefinitely in WaitForProperty("sys.usb.state", ...)
+  when restoring mtp,adb after sideload or cancel, hanging the UI until a
+  forced reboot.
+
+Assign distinct Google PIDs per mode (4EE2 for mtp,adb, 4EE6 for
+mass_storage,adb, D001 for adb/sideload), update sys.usb.state in every
+trigger, and stop adbd cleanly in the sideload trigger.
+---
+ etc/init.recovery.usb.rc | 18 ++++++++++++++++++
+ 1 file changed, 18 insertions(+)
+
+diff --git a/etc/init.recovery.usb.rc b/etc/init.recovery.usb.rc
+index 8ef20e0ec..5499c4402 100644
+--- a/etc/init.recovery.usb.rc
++++ b/etc/init.recovery.usb.rc
+@@ -14,17 +14,35 @@ on property:sys.usb.config=none
+ 
+ on property:sys.usb.config=mass_storage,adb
+     write /sys/class/android_usb/android0/enable 0
++    write /sys/class/android_usb/android0/idVendor 18D1
++    write /sys/class/android_usb/android0/idProduct 4EE6
+     write /sys/class/android_usb/android0/functions ${sys.usb.config}
+     write /sys/class/android_usb/android0/enable 1
++    setprop sys.usb.state ${sys.usb.config}
+ 
+ on property:sys.usb.config=mtp,adb
+     write /sys/class/android_usb/android0/enable 0
++    write /sys/class/android_usb/android0/idVendor 18D1
++    write /sys/class/android_usb/android0/idProduct 4EE2
+     write /sys/class/android_usb/android0/functions ${sys.usb.config}
+     write /sys/class/android_usb/android0/enable 1
+     start adbd
++    setprop sys.usb.state ${sys.usb.config}
+ 
+ on property:sys.usb.config=adb
+     write /sys/class/android_usb/android0/enable 0
++    write /sys/class/android_usb/android0/idVendor 18D1
++    write /sys/class/android_usb/android0/idProduct D001
+     write /sys/class/android_usb/android0/functions ${sys.usb.config}
+     write /sys/class/android_usb/android0/enable ${service.adb.root}
+     start adbd
++    setprop sys.usb.state ${sys.usb.config}
++
++on property:sys.usb.config=sideload
++    stop adbd
++    write /sys/class/android_usb/android0/enable 0
++    write /sys/class/android_usb/android0/idVendor 18D1
++    write /sys/class/android_usb/android0/idProduct D001
++    write /sys/class/android_usb/android0/functions adb
++    write /sys/class/android_usb/android0/enable 1
++    setprop sys.usb.state ${sys.usb.config}
+-- 
+2.43.0
