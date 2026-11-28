@@ -1,0 +1,34 @@
+From: vlw <vlwwwwww@gmail.com>
+Date: Sat, 28 Nov 2026 20:29:00 +0300
+Subject: [PATCH 4/5] gui: Wake the screen on physical HOME (KEY_HOMEPAGE) press
+
+On Samsung devices with a physical Home button, gpio-keys reports
+KEY_HOMEPAGE (172). When the display is blanked, InputHandler only
+unblanks on KEY_POWER, so pressing Home does nothing.
+
+Consume KEY_HOMEPAGE while the screen is off and unblank on release so
+waking the display does not also trigger a Home navigation action.
+---
+ gui/gui.cpp | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/gui/gui.cpp b/gui/gui.cpp
+index e03fe91fb..c815db05d 100644
+--- a/gui/gui.cpp
++++ b/gui/gui.cpp
+@@ -470,6 +470,13 @@ void InputHandler::process_EV_KEY(input_event& ev)
+ 			kb->KeyDown(KEY_BACK);
+ 		else
+ 			kb->KeyUp(KEY_BACK);
++	} else if (ev.code == KEY_HOMEPAGE && blankTimer.isScreenOff()) {
++		if (ev.value == 0) {
++			LOGEVENT("HOME Key Released (waking screen)\n");
++			blankTimer.resetTimerAndUnblank();
++		}
++		key_status = KS_NONE;
++		touch_status = TS_NONE;
+ 	} else if (ev.value != 0) {
+ 		// This is a key press
+ #ifdef TW_USE_KEY_CODE_TOUCH_SYNC
+-- 
+2.43.0
